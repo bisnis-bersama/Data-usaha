@@ -25,7 +25,40 @@ main{max-width:1180px;margin:24px auto;padding:0 18px 50px}.grid{display:grid;ga
     <div class="card"><div class="stat-label">Jumlah Transaksi</div><div class="stat-value" id="count">0</div></div>
   </section>
 
+  <section class="grid stats" style="margin-top:0">
+    <div class="card"><div class="stat-label">Total Modal Partner 1</div><div class="stat-value" id="capital1">Rp0</div></div>
+    <div class="card"><div class="stat-label">Total Modal Partner 2</div><div class="stat-value" id="capital2">Rp0</div></div>
+    <div class="card"><div class="stat-label">Total Seluruh Modal</div><div class="stat-value" id="capitalTotal">Rp0</div></div>
+    <div class="card"><div class="stat-label">Rasio Modal</div><div class="stat-value" id="capitalRatio">0% : 0%</div></div>
+  </section>
+
   <section class="grid columns">
+    <div class="card">
+      <h2>Catat Setoran Modal</h2>
+      <form id="capitalForm">
+        <div class="formgrid">
+          <div><label for="capitalPartner">Partner penyetor</label><select id="capitalPartner"><option value="1">Partner 1</option><option value="2">Partner 2</option></select></div>
+          <div><label for="capitalDate">Tanggal setoran</label><input id="capitalDate" type="date" required></div>
+          <div class="full"><label for="capitalAmount">Nominal modal (Rp)</label><input id="capitalAmount" type="number" min="1" step="1" placeholder="Contoh: 5000000" required></div>
+          <div class="full"><label for="capitalNote">Keterangan</label><input id="capitalNote" placeholder="Setoran awal / tambahan modal"></div>
+        </div>
+        <div class="actions"><button id="capitalSaveBtn" type="submit">Simpan Setoran Modal</button></div>
+        <div class="status" id="capitalStatus" role="status"></div>
+      </form>
+      <div class="notice">Setoran modal dicatat terpisah dari pemasukan penjualan. Jangan masukkan setoran modal sebagai omzet agar laba usaha tidak membengkak.</div>
+    </div>
+    <div class="card">
+      <h2>Perhitungan Bagi Hasil dari Modal</h2>
+      <p class="muted">Persentase otomatis mengikuti total modal yang benar-benar disetor masing-masing partner.</p>
+      <div class="partners">
+        <div class="partner"><strong id="capitalPartner1Name">Partner 1</strong><div class="muted" id="capitalShare1">0% dari modal</div><div class="share" id="capitalProfit1">Rp0</div><div class="muted">Hak laba</div></div>
+        <div class="partner"><strong id="capitalPartner2Name">Partner 2</strong><div class="muted" id="capitalShare2">0% dari modal</div><div class="share" id="capitalProfit2">Rp0</div><div class="muted">Hak laba</div></div>
+      </div>
+      <div class="status" id="capitalExplanation">Jika belum ada modal tercatat, pembagian laba belum dapat dihitung.</div>
+    </div>
+  </section>
+
+  <section class="grid columns" style="margin-top:18px">
     <div class="card">
       <h2>Tambah Transaksi</h2>
       <form id="transactionForm">
@@ -59,6 +92,11 @@ main{max-width:1180px;margin:24px auto;padding:0 18px 50px}.grid{display:grid;ga
   </section>
 
   <section class="card" style="margin-top:18px">
+    <div class="toolbar"><h2 style="margin:0">Riwayat Setoran Modal</h2></div>
+    <div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Partner</th><th>Keterangan</th><th style="text-align:right">Nominal Modal</th><th>Aksi</th></tr></thead><tbody id="capitalRows"><tr><td colspan="5" class="empty">Memuat data...</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card" style="margin-top:18px">
     <div class="toolbar"><h2 style="margin:0">Riwayat Transaksi</h2><input id="search" type="search" placeholder="Cari kategori / keterangan..."></div>
     <div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Keterangan</th><th style="text-align:right">Nominal</th><th>Aksi</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6" class="empty">Memuat data...</td></tr></tbody></table></div>
     <div class="status" id="dbStatus">Menghubungkan ke Firebase...</div>
@@ -81,14 +119,17 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const transactionsRef = collection(db, "transactions");
+const capitalRef = collection(db, "capital_contributions");
 const settingsRef = doc(db, "settings", "profit-sharing");
 let transactions = [];
+let capitalContributions = [];
 let settings = { partner1: "Partner 1", partner2: "Partner 2", share1: 50, share2: 50 };
 
 const el = id => document.getElementById(id);
 const rupiah = value => new Intl.NumberFormat("id-ID", {style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(value)||0);
 const today = new Date();
 el("date").value = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+el("capitalDate").value = el("date").value;
 
 function totals(){
   const income = transactions.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount||0),0);
@@ -106,6 +147,28 @@ function render(){
   el("p1Percent").textContent=settings.share1+"%"; el("p2Percent").textContent=settings.share2+"%";
   el("p1Value").textContent=rupiah(t.profit*settings.share1/100);
   el("p2Value").textContent=rupiah(t.profit*settings.share2/100);
+
+  const cap1=capitalContributions.filter(c=>String(c.partner)==="1").reduce((a,c)=>a+Number(c.amount||0),0);
+  const cap2=capitalContributions.filter(c=>String(c.partner)==="2").reduce((a,c)=>a+Number(c.amount||0),0);
+  const capTotal=cap1+cap2;
+  const ratio1=capTotal?cap1/capTotal*100:0, ratio2=capTotal?cap2/capTotal*100:0;
+  el("capital1").textContent=rupiah(cap1); el("capital2").textContent=rupiah(cap2);
+  el("capitalTotal").textContent=rupiah(capTotal);
+  el("capitalRatio").textContent=ratio1.toFixed(1)+"% : "+ratio2.toFixed(1)+"%";
+  el("capitalPartner1Name").textContent=settings.partner1; el("capitalPartner2Name").textContent=settings.partner2;
+  el("capitalShare1").textContent=ratio1.toFixed(2)+"% dari modal";
+  el("capitalShare2").textContent=ratio2.toFixed(2)+"% dari modal";
+  el("capitalProfit1").textContent=rupiah(t.profit*ratio1/100);
+  el("capitalProfit2").textContent=rupiah(t.profit*ratio2/100);
+  el("capitalExplanation").textContent=capTotal
+    ? "Laba bersih "+rupiah(t.profit)+" dibagi berdasarkan proporsi modal yang tercatat."
+    : "Belum ada setoran modal. Catat modal partner terlebih dahulu agar pembagian laba dapat dihitung.";
+
+  const capitalRows=capitalContributions.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  el("capitalRows").innerHTML=capitalRows.length?capitalRows.map(c=>`<tr>
+    <td>${escapeHtml(c.date||"-")}</td><td>${escapeHtml(String(c.partner)==="1"?settings.partner1:settings.partner2)}</td>
+    <td>${escapeHtml(c.note||"-")}</td><td class="amount">${rupiah(c.amount)}</td>
+    <td><button class="danger" data-capital-delete="${c.id}" type="button">Hapus</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">Belum ada setoran modal.</td></tr>`;
   const term=el("search").value.trim().toLowerCase();
   const rows=transactions.filter(x=>(x.category+" "+(x.description||"")).toLowerCase().includes(term));
   el("transactionRows").innerHTML=rows.length?rows.map(x=>`<tr>
@@ -116,6 +179,24 @@ function render(){
     <td><button class="danger" data-delete="${x.id}" type="button">Hapus</button></td></tr>`).join(""):`<tr><td colspan="6" class="empty">Belum ada transaksi.</td></tr>`;
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+el("capitalForm").addEventListener("submit",async e=>{
+  e.preventDefault(); const amount=Number(el("capitalAmount").value);
+  if(!Number.isFinite(amount)||amount<=0){el("capitalStatus").textContent="Nominal modal harus lebih dari 0.";return;}
+  const btn=el("capitalSaveBtn");btn.disabled=true;el("capitalStatus").textContent="Menyimpan setoran modal...";
+  try{
+    await addDoc(capitalRef,{partner:el("capitalPartner").value,date:el("capitalDate").value,amount,note:el("capitalNote").value.trim(),createdAt:Date.now()});
+    el("capitalForm").reset();el("capitalDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    el("capitalStatus").textContent="Setoran modal berhasil disimpan.";
+  }catch(err){console.error(err);el("capitalStatus").textContent="Gagal menyimpan modal. Periksa koneksi dan Firestore Rules.";}
+  finally{btn.disabled=false;}
+});
+el("capitalRows").addEventListener("click",async e=>{
+  const id=e.target?.dataset?.capitalDelete;if(!id)return;
+  if(!confirm("Hapus catatan setoran modal ini?"))return;
+  try{await deleteDoc(doc(db,"capital_contributions",id));}
+  catch(err){console.error(err);alert("Gagal menghapus catatan modal. Periksa Firestore Rules.");}
+});
 
 el("transactionForm").addEventListener("submit",async e=>{
   e.preventDefault(); const amount=Number(el("amount").value);
@@ -147,6 +228,9 @@ async function loadSettings(){
     el("partner1").value=settings.partner1;el("partner2").value=settings.partner2;el("share1").value=settings.share1;el("share2").value=settings.share2;render();
   }catch(err){console.error(err);el("settingsStatus").textContent="Pengaturan belum dapat dimuat.";}
 }
+onSnapshot(query(capitalRef,orderBy("createdAt","desc")),snap=>{
+  capitalContributions=snap.docs.map(d=>({id:d.id,...d.data()}));render();
+},err=>{console.error(err);el("capitalStatus").textContent="Tidak dapat membaca data modal. Periksa Firestore Rules.";});
 onSnapshot(query(transactionsRef,orderBy("createdAt","desc")),snap=>{
   transactions=snap.docs.map(d=>({id:d.id,...d.data()}));render();el("dbStatus").textContent="Terhubung — data tersinkron dengan Firebase.";
 },err=>{console.error(err);el("dbStatus").textContent="Tidak dapat membaca data. Aktifkan Firestore dan periksa Rules." ;el("transactionRows").innerHTML='<tr><td colspan="6" class="empty">Koneksi Firestore belum siap.</td></tr>';});
