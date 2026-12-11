@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pembukuan Usaha Join</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#738096;--line:#e7ebf2;--blue:#315efb;--green:#0d9b70;--red:#df4b58;--shadow:0 8px 28px rgba(25,42,80,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(120deg,#172b63,#315efb);color:white;padding:28px max(20px,calc((100% - 1180px)/2))}
+header h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#dce5ff}
+main{max-width:1180px;margin:24px auto;padding:0 18px 50px}.grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.stat-label{color:var(--muted);font-size:13px}.stat-value{font-size:clamp(20px,3vw,27px);font-weight:750;margin-top:8px;overflow-wrap:anywhere}.green{color:var(--green)}.red{color:var(--red)}
+.columns{grid-template-columns:1.1fr .9fr;align-items:start}.card h2{font-size:17px;margin:0 0 16px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:13px;color:#536078;margin-bottom:5px}input,select,textarea{width:100%;padding:11px 12px;border:1px solid #dce2ed;border-radius:10px;background:#fff;color:var(--ink);font:inherit;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #315efb18}.full{grid-column:1/-1}button{border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:white;font-weight:650;cursor:pointer;font:inherit}button:disabled{opacity:.6;cursor:wait}.secondary{background:#eef2ff;color:#294bd0}.danger{background:#fff0f1;color:#c33242;padding:7px 10px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.partners{display:grid;grid-template-columns:1fr 1fr;gap:12px}.partner{padding:14px;border:1px solid var(--line);border-radius:12px}.partner strong{display:block;font-size:15px}.partner .share{font-size:21px;font-weight:750;margin-top:5px}.muted{color:var(--muted);font-size:13px}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:650}td.amount{text-align:right;font-weight:650}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.toolbar input{max-width:220px}.notice{padding:12px 14px;border-radius:10px;background:#fff8e7;color:#795b16;font-size:13px;margin-top:15px}.status{font-size:13px;margin-top:10px;color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:25px}.pill{display:inline-block;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:700}.pill.in{background:#e5f8f1;color:#087b58}.pill.out{background:#fff0f1;color:#c33242}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{padding:22px 18px}.stats{gap:10px}.card{padding:15px}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.partners{grid-template-columns:1fr 1fr}.stat-value{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>📒 Pembukuan Usaha Join</h1><p>Catat transaksi, pantau laba, dan hitung pembagian hasil secara otomatis.</p></header>
+<main>
+  <section class="grid stats">
+    <div class="card"><div class="stat-label">Total Pemasukan</div><div class="stat-value green" id="totalIn">Rp0</div></div>
+    <div class="card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value red" id="totalOut">Rp0</div></div>
+    <div class="card"><div class="stat-label">Laba / Rugi Bersih</div><div class="stat-value" id="netProfit">Rp0</div></div>
+    <div class="card"><div class="stat-label">Jumlah Transaksi</div><div class="stat-value" id="count">0</div></div>
+  </section>
+
+  <section class="grid columns">
+    <div class="card">
+      <h2>Tambah Transaksi</h2>
+      <form id="transactionForm">
+        <div class="formgrid">
+          <div><label for="type">Jenis transaksi</label><select id="type" required><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select></div>
+          <div><label for="date">Tanggal</label><input id="date" type="date" required></div>
+          <div><label for="amount">Nominal (Rp)</label><input id="amount" type="number" min="1" step="1" placeholder="Contoh: 150000" required></div>
+          <div><label for="category">Kategori</label><input id="category" placeholder="Contoh: Penjualan / Operasional" required></div>
+          <div class="full"><label for="description">Keterangan</label><input id="description" placeholder="Catatan transaksi (opsional)"></div>
+        </div>
+        <div class="actions"><button id="saveBtn" type="submit">Simpan Transaksi</button></div>
+        <div class="status" id="formStatus" role="status"></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Pengaturan Pembagian Hasil</h2>
+      <div class="formgrid">
+        <div><label for="partner1">Nama Partner 1</label><input id="partner1" value="Partner 1"></div>
+        <div><label for="share1">Bagian Partner 1 (%)</label><input id="share1" type="number" min="0" max="100" value="50"></div>
+        <div><label for="partner2">Nama Partner 2</label><input id="partner2" value="Partner 2"></div>
+        <div><label for="share2">Bagian Partner 2 (%)</label><input id="share2" type="number" min="0" max="100" value="50"></div>
+      </div>
+      <div class="actions"><button class="secondary" id="saveSettings" type="button">Simpan Pengaturan</button></div>
+      <div class="status" id="settingsStatus">Total persentase harus 100%.</div>
+      <div class="partners" style="margin-top:16px">
+        <div class="partner"><strong id="p1Name">Partner 1</strong><div class="muted" id="p1Percent">50%</div><div class="share" id="p1Value">Rp0</div></div>
+        <div class="partner"><strong id="p2Name">Partner 2</strong><div class="muted" id="p2Percent">50%</div><div class="share" id="p2Value">Rp0</div></div>
+      </div>
+      <div class="notice">Pembagian dihitung dari laba bersih (pemasukan dikurangi pengeluaran). Jika rugi, nilai pembagian akan menjadi negatif dan perlu diselesaikan sesuai kesepakatan partner.</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:18px">
+    <div class="toolbar"><h2 style="margin:0">Riwayat Transaksi</h2><input id="search" type="search" placeholder="Cari kategori / keterangan..."></div>
+    <div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Keterangan</th><th style="text-align:right">Nominal</th><th>Aksi</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6" class="empty">Memuat data...</td></tr></tbody></table></div>
+    <div class="status" id="dbStatus">Menghubungkan ke Firebase...</div>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCZ75Cj8GFz9Tl75H072NsCH0AATHBjSg",
+  authDomain: "data-usaha-41f6b.firebaseapp.com",
+  projectId: "data-usaha-41f6b",
+  storageBucket: "data-usaha-41f6b.firebasestorage.app",
+  messagingSenderId: "605201423572",
+  appId: "1:605201423572:web:ac183d00485e3be568ef41"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const transactionsRef = collection(db, "transactions");
+const settingsRef = doc(db, "settings", "profit-sharing");
+let transactions = [];
+let settings = { partner1: "Partner 1", partner2: "Partner 2", share1: 50, share2: 50 };
+
+const el = id => document.getElementById(id);
+const rupiah = value => new Intl.NumberFormat("id-ID", {style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(value)||0);
+const today = new Date();
+el("date").value = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+
+function totals(){
+  const income = transactions.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount||0),0);
+  const expense = transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount||0),0);
+  return {income,expense,profit:income-expense};
+}
+function render(){
+  const t=totals();
+  el("totalIn").textContent=rupiah(t.income);
+  el("totalOut").textContent=rupiah(t.expense);
+  el("netProfit").textContent=rupiah(t.profit);
+  el("netProfit").className="stat-value "+(t.profit>=0?"green":"red");
+  el("count").textContent=transactions.length;
+  el("p1Name").textContent=settings.partner1; el("p2Name").textContent=settings.partner2;
+  el("p1Percent").textContent=settings.share1+"%"; el("p2Percent").textContent=settings.share2+"%";
+  el("p1Value").textContent=rupiah(t.profit*settings.share1/100);
+  el("p2Value").textContent=rupiah(t.profit*settings.share2/100);
+  const term=el("search").value.trim().toLowerCase();
+  const rows=transactions.filter(x=>(x.category+" "+(x.description||"")).toLowerCase().includes(term));
+  el("transactionRows").innerHTML=rows.length?rows.map(x=>`<tr>
+    <td>${escapeHtml(x.date||"-")}</td>
+    <td><span class="pill ${x.type==="income"?"in":"out"}">${x.type==="income"?"Pemasukan":"Pengeluaran"}</span></td>
+    <td>${escapeHtml(x.category||"-")}</td><td>${escapeHtml(x.description||"-")}</td>
+    <td class="amount ${x.type==="income"?"green":"red"}">${x.type==="income"?"+":"−"} ${rupiah(x.amount)}</td>
+    <td><button class="danger" data-delete="${x.id}" type="button">Hapus</button></td></tr>`).join(""):`<tr><td colspan="6" class="empty">Belum ada transaksi.</td></tr>`;
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+el("transactionForm").addEventListener("submit",async e=>{
+  e.preventDefault(); const amount=Number(el("amount").value);
+  if(!Number.isFinite(amount)||amount<=0){el("formStatus").textContent="Nominal harus lebih dari 0.";return;}
+  const btn=el("saveBtn");btn.disabled=true;el("formStatus").textContent="Menyimpan...";
+  try{
+    await addDoc(transactionsRef,{type:el("type").value,date:el("date").value,amount,category:el("category").value.trim(),description:el("description").value.trim(),createdAt:Date.now()});
+    el("transactionForm").reset();el("date").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    el("formStatus").textContent="Transaksi berhasil disimpan.";
+  }catch(err){console.error(err);el("formStatus").textContent="Gagal menyimpan. Periksa koneksi dan Firestore Rules.";}
+  finally{btn.disabled=false;}
+});
+el("saveSettings").addEventListener("click",async()=>{
+  const s1=Number(el("share1").value),s2=Number(el("share2").value);
+  if(s1<0||s2<0||s1>100||s2>100||s1+s2!==100){el("settingsStatus").textContent="Persentase harus antara 0–100 dan total tepat 100%.";return;}
+  const next={partner1:el("partner1").value.trim()||"Partner 1",partner2:el("partner2").value.trim()||"Partner 2",share1:s1,share2:s2};
+  try{await setDoc(settingsRef,next);settings=next;render();el("settingsStatus").textContent="Pengaturan berhasil disimpan.";}
+  catch(err){console.error(err);el("settingsStatus").textContent="Gagal menyimpan pengaturan. Periksa Firestore Rules.";}
+});
+el("search").addEventListener("input",render);
+el("transactionRows").addEventListener("click",async e=>{
+  const id=e.target?.dataset?.delete;if(!id)return;
+  if(!confirm("Hapus transaksi ini?"))return;
+  try{await deleteDoc(doc(db,"transactions",id));}
+  catch(err){console.error(err);alert("Gagal menghapus transaksi. Periksa Firestore Rules.");}
+});
+async function loadSettings(){
+  try{const snap=await getDoc(settingsRef);if(snap.exists())settings={...settings,...snap.data()};
+    el("partner1").value=settings.partner1;el("partner2").value=settings.partner2;el("share1").value=settings.share1;el("share2").value=settings.share2;render();
+  }catch(err){console.error(err);el("settingsStatus").textContent="Pengaturan belum dapat dimuat.";}
+}
+onSnapshot(query(transactionsRef,orderBy("createdAt","desc")),snap=>{
+  transactions=snap.docs.map(d=>({id:d.id,...d.data()}));render();el("dbStatus").textContent="Terhubung — data tersinkron dengan Firebase.";
+},err=>{console.error(err);el("dbStatus").textContent="Tidak dapat membaca data. Aktifkan Firestore dan periksa Rules." ;el("transactionRows").innerHTML='<tr><td colspan="6" class="empty">Koneksi Firestore belum siap.</td></tr>';});
+loadSettings();
+</script>
+</body>
+</html>
