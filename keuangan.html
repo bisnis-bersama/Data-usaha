@@ -13,6 +13,14 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout,.split{grid-template-columns:1fr}.shell{padding:12px}.top{align-items:flex-start;flex-direction:column}.toolbar{align-items:flex-start;flex-direction:column}.toolbar input{max-width:none}}
 @media(max-width:420px){.grid{gap:8px}.card{padding:12px}.metric{font-size:20px}}
 
+
+.proof-box{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:#fbfcff}
+.proof-box img{display:block;max-width:100%;max-height:260px;object-fit:contain;border-radius:8px;margin:10px 0}
+.proof-box textarea{width:100%;min-height:130px;padding:10px;border:1px solid #d9e1ec;border-radius:9px;font:13px/1.45 monospace}
+.proof-box input[type=file]{width:100%;padding:9px;border:1px dashed #b8c4d6;border-radius:9px;background:#fff}
+.bank-data{background:#f4f7fb;border-radius:9px;padding:10px;margin:8px 0;font-size:13px}
+.ocr-status{font-size:12px;color:var(--muted);margin:6px 0}
+.history-proof{margin-top:8px;padding:10px;background:#f4f7fb;border-radius:9px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main class="shell">
 <header class="top"><div><div class="brand">PARTS HUB</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div><div class="userbox"><span id="userBadge">Memuat akun…</span><button class="btn secondary small" id="logoutBtn">Keluar</button></div></header>
 <nav class="nav">
@@ -30,7 +38,13 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 <div class="card"><div class="metric-label">Saldo tersedia</div><div class="metric green" id="free">Rp0</div></div>
 </div>
 <section class="split">
-<div class="panel" data-admin-only><h2>Ajukan penarikan saldo</h2><form id="withdrawForm"><div class="field"><label>Nominal penarikan (Rp)</label><input id="amount" type="number" min="1" step="1" required></div><div class="field"><label>Keterangan</label><input id="note" maxlength="160" placeholder="Keterangan penarikan"></div><button class="btn">Kirim permintaan persetujuan</button></form><p class="hint">Saldo baru berkurang setelah Owner menyetujui.</p></div>
+<div class="panel" data-admin-only><h2>Ajukan penarikan saldo</h2><form id="withdrawForm">
+<div class="field"><label>Nominal penarikan (Rp)</label><input id="amount" type="number" min="1" step="1" required></div>
+<div class="field"><label>Nama bank / e-wallet</label><input id="bankName" maxlength="80" required placeholder="Contoh: BCA / BRI / Mandiri / DANA"></div>
+<div class="field"><label>Nomor rekening</label><input id="accountNumber" inputmode="numeric" maxlength="40" required placeholder="Nomor rekening tujuan"></div>
+<div class="field"><label>Nama pemilik rekening</label><input id="accountHolder" maxlength="100" required placeholder="Nama sesuai rekening"></div>
+<div class="field"><label>Keterangan</label><input id="note" maxlength="160" placeholder="Keterangan penarikan"></div>
+<button class="btn">Kirim permintaan persetujuan</button></form><p class="hint">Pastikan data rekening benar. Saldo baru berkurang setelah Owner memeriksa bukti transfer.</p></div>
 <div class="panel" data-owner-only><h2>Permintaan persetujuan Owner</h2><div id="requests">Memuat…</div></div>
 <div class="panel"><h2>Riwayat penarikan</h2><div id="withdrawHistory"></div></div>
 </section>
@@ -38,8 +52,14 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,addDoc,updateDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getStorage,ref as storageRef,uploadBytes,getDownloadURL} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 const firebaseConfig={apiKey:"AIzaSyDisha1YMrhXtXwCToz1UvpmTzv0siRrJA",authDomain:"data-bisnis.firebaseapp.com",projectId:"data-bisnis",storageBucket:"data-bisnis.firebasestorage.app",messagingSenderId:"1086043517734",appId:"1:1086043517734:web:12c27810d042de9056c7e7"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),storage=getStorage(app);
+const ocrScript=document.createElement('script');
+ocrScript.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+document.head.appendChild(ocrScript);
+const proofFiles=new Map();
+
 
 const $=id=>document.getElementById(id);
 const norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
@@ -55,11 +75,80 @@ function layout(){const badge=$('userBadge');if(badge)badge.textContent=(current
 function guard(){onAuthStateChanged(auth,async user=>{if(!user){location.href='login.html';return}currentUser=user;try{const snap=await getDoc(doc(db,'users',user.uid));if(!snap.exists())throw new Error('Profil peran belum dibuat di users/'+user.uid);currentRole=snap.data().role;if(!['admin','owner'].includes(currentRole))throw new Error('Role akun tidak valid.');layout();startData();window.dispatchEvent(new Event('partsauth'))}catch(err){alert(err.message);await signOut(auth);location.href='login.html'}})}
 
 guard();
-function render(){const t=totals();document.getElementById('sold').textContent=rupiah(t.sold);document.getElementById('paid').textContent=rupiah(t.withdrawn);document.getElementById('wait').textContent=rupiah(t.pending);document.getElementById('free').textContent=rupiah(t.available);
-document.getElementById('withdrawHistory').innerHTML=withdrawals.slice().map(x=>`<div class="list-row"><span>${rupiah(x.amount)}<br><small>${when(x.at)} · ${esc(x.note||'')}</small></span><b class="${x.status==='approved'?'green':x.status==='rejected'?'red':''}">${x.status==='pending'?'Menunggu':x.status==='approved'?'Disetujui':'Ditolak'}</b></div>`).join('')||'Belum ada penarikan.';
-document.getElementById('requests').innerHTML=withdrawals.filter(x=>x.status==='pending').map(x=>`<div class="list-row"><span><b>${rupiah(x.amount)}</b><br><small>${esc(x.note||'Tanpa keterangan')} · ${when(x.at)}</small></span><span class="actions"><button class="btn small" data-approve="${x.id}">Setujui</button><button class="btn danger small" data-reject="${x.id}">Tolak</button></span></div>`).join('')||'Tidak ada permintaan menunggu.'}
+function render(){
+const t=totals();
+$('sold').textContent=rupiah(t.sold);$('paid').textContent=rupiah(t.withdrawn);
+$('wait').textContent=rupiah(t.pending);$('free').textContent=rupiah(t.available);
+$('withdrawHistory').innerHTML=withdrawals.slice().map(x=>{
+ const bank=[x.bankName,x.accountNumber,x.accountHolder].filter(Boolean).join(' · ');
+ const proof=x.proofUrl?`<p><a class="btn secondary small" href="${esc(x.proofUrl)}" target="_blank" rel="noopener">Lihat bukti transfer</a></p>`:'';
+ const ocr=x.ocrText?`<div class="history-proof"><b>Hasil OCR bukti transfer</b>\n${esc(x.ocrText)}</div>`:'';
+ return `<div class="list-row"><span><b>${rupiah(x.amount)}</b><br><small>${when(x.at)} · ${esc(x.note||'')}</small>${bank?`<div class="bank-data">Rekening: ${esc(bank)}</div>`:''}${proof}${ocr}</span><b class="${x.status==='approved'?'green':x.status==='rejected'?'red':''}">${x.status==='pending'?'Menunggu':x.status==='approved'?'Disetujui':'Ditolak'}</b></div>`;
+}).join('')||'Belum ada penarikan.';
+$('requests').innerHTML=withdrawals.filter(x=>x.status==='pending').map(x=>`
+<div class="proof-box"><b>${rupiah(x.amount)}</b>
+<div class="bank-data"><b>Rekening tujuan</b><br>${esc(x.bankName||'—')}<br>No. rekening: ${esc(x.accountNumber||'—')}<br>Atas nama: ${esc(x.accountHolder||'—')}</div>
+<small>${esc(x.note||'Tanpa keterangan')} · ${when(x.at)}</small>
+<div class="field"><label>Upload bukti transfer (JPG/PNG/WEBP)</label><input type="file" accept="image/png,image/jpeg,image/webp" data-proof-file="${x.id}"></div>
+<img data-proof-preview="${x.id}" class="hidden" alt="Pratinjau bukti transfer">
+<button class="btn secondary small" type="button" data-run-ocr="${x.id}">Baca OCR</button>
+<div class="ocr-status" data-ocr-status="${x.id}">Pilih gambar lalu tekan Baca OCR.</div>
+<label>Hasil OCR (periksa dan koreksi bila ada salah baca)</label>
+<textarea data-ocr-text="${x.id}" placeholder="Hasil pembacaan bukti transfer akan muncul di sini"></textarea>
+<div class="actions"><button class="btn small" type="button" data-approve="${x.id}" disabled>Setujui setelah OCR</button><button class="btn danger small" type="button" data-reject="${x.id}">Tolak</button></div>
+</div>`).join('')||'Tidak ada permintaan menunggu.';
+}
 window.addEventListener('partsdata',render);window.addEventListener('partsauth',render);
-document.getElementById('withdrawForm').addEventListener('submit',async e=>{e.preventDefault();if(currentRole!=='admin')return;const amount=Number(document.getElementById('amount').value),t=totals();if(!Number.isInteger(amount)||amount<1||amount>t.available)return alert('Nominal tidak valid atau melebihi saldo tersedia.');try{await addDoc(collection(db,'withdrawals'),{amount,note:document.getElementById('note').value.trim(),status:'pending',requestedBy:currentUser.uid,requestedByEmail:currentUser.email,at:serverTimestamp()});e.target.reset();alert('Permintaan dikirim kepada Owner.')}catch(err){alert(err.message)}});
-document.getElementById('requests').addEventListener('click',async e=>{if(currentRole!=='owner')return;const a=e.target.closest('[data-approve]'),r=e.target.closest('[data-reject]'),id=a?.dataset.approve||r?.dataset.reject;if(!id)return;let reason='';if(r){reason=prompt('Alasan penolakan (opsional):','')??null;if(reason===null)return}try{await runTransaction(db,async tx=>{const ref=doc(db,'withdrawals',id),s=await tx.get(ref);if(!s.exists()||s.data().status!=='pending')throw new Error('Permintaan sudah diproses');tx.update(ref,{status:a?'approved':'rejected',reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid,reviewedByEmail:currentUser.email,rejectionReason:reason})});alert(a?'Penarikan disetujui':'Permintaan ditolak')}catch(err){alert(err.message)}});
+document.getElementById('withdrawForm').addEventListener('submit',async e=>{e.preventDefault();if(currentRole!=='admin')return;const amount=Number(document.getElementById('amount').value),t=totals();if(!Number.isInteger(amount)||amount<1||amount>t.available)return alert('Nominal tidak valid atau melebihi saldo tersedia.');try{await addDoc(collection(db,'withdrawals'),{amount,bankName:$('bankName').value.trim(),accountNumber:$('accountNumber').value.trim(),accountHolder:$('accountHolder').value.trim(),note:$('note').value.trim(),status:'pending',requestedBy:currentUser.uid,requestedByEmail:currentUser.email,requestedByName:currentUser.displayName||'',at:serverTimestamp()});e.target.reset();alert('Permintaan dikirim kepada Owner.')}catch(err){alert(err.message)}});
+document.getElementById('requests').addEventListener('click',async e=>{
+ if(currentRole!=='owner')return;
+ const ocrBtn=e.target.closest('[data-run-ocr]');
+ if(ocrBtn){
+  const id=ocrBtn.dataset.runOcr,fileInput=document.querySelector(`[data-proof-file="${id}"]`);
+  const status=document.querySelector(`[data-ocr-status="${id}"]`),area=document.querySelector(`[data-ocr-text="${id}"]`);
+  const approve=document.querySelector(`[data-approve="${id}"]`),file=fileInput?.files?.[0];
+  if(!file)return alert('Pilih foto bukti transfer terlebih dahulu.');
+  if(!/^image\\/(jpeg|png|webp)$/.test(file.type))return alert('Format harus JPG, PNG, atau WEBP.');
+  if(file.size>10*1024*1024)return alert('Ukuran gambar maksimal 10 MB.');
+  if(!window.Tesseract)return alert('Mesin OCR belum siap. Pastikan internet aktif, lalu coba lagi.');
+  proofFiles.set(id,file);
+  const preview=document.querySelector(`[data-proof-preview="${id}"]`);
+  preview.src=URL.createObjectURL(file);preview.classList.remove('hidden');
+  ocrBtn.disabled=true;status.textContent='Sedang membaca bukti transfer…';
+  try{
+   const result=await window.Tesseract.recognize(file,'ind+eng',{logger:m=>{if(m.status)status.textContent=m.status+(m.progress!=null?' '+Math.round(m.progress*100)+'%':'')}});
+   const text=String(result.data.text||'').trim();
+   if(!text)throw new Error('Teks tidak terbaca. Ambil foto lebih jelas.');
+   area.value=text;approve.disabled=false;
+   status.textContent='OCR selesai. Periksa nominal, rekening tujuan, nama penerima, dan status berhasil sebelum menyetujui.';
+  }catch(err){status.textContent='OCR gagal: '+err.message;approve.disabled=true}
+  finally{ocrBtn.disabled=false}
+  return;
+ }
+ const a=e.target.closest('[data-approve]'),r=e.target.closest('[data-reject]');
+ const id=a?.dataset.approve||r?.dataset.reject;if(!id)return;
+ if(r){
+  const reason=prompt('Alasan penolakan (opsional):','');if(reason===null)return;
+  try{await runTransaction(db,async tx=>{const ref=doc(db,'withdrawals',id),snap=await tx.get(ref);if(!snap.exists()||snap.data().status!=='pending')throw new Error('Permintaan sudah diproses');tx.update(ref,{status:'rejected',reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid,reviewedByEmail:currentUser.email,rejectionReason:reason})});alert('Permintaan ditolak.')}
+  catch(err){alert(err.message)}return;
+ }
+ const file=proofFiles.get(id),ocrText=document.querySelector(`[data-ocr-text="${id}"]`)?.value.trim()||'';
+ if(!file||!ocrText)return alert('Upload bukti transfer dan jalankan OCR sebelum menyetujui.');
+ if(!confirm('Pastikan hasil OCR sudah diperiksa dan transfer benar-benar berhasil. Setujui penarikan?'))return;
+ a.disabled=true;a.textContent='Mengunggah bukti…';
+ try{
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path=`withdrawal-proofs/${id}/${Date.now()}-${safeName}`;
+  const fileRef=storageRef(storage,path);
+  await uploadBytes(fileRef,file,{contentType:file.type});
+  const proofUrl=await getDownloadURL(fileRef);
+  await runTransaction(db,async tx=>{
+   const ref=doc(db,'withdrawals',id),snap=await tx.get(ref);
+   if(!snap.exists()||snap.data().status!=='pending')throw new Error('Permintaan sudah diproses.');
+   tx.update(ref,{status:'approved',proofUrl,proofPath:path,proofName:file.name,ocrText,ocrAt:serverTimestamp(),reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid,reviewedByEmail:currentUser.email,reviewedByName:currentUser.displayName||''});
+  });
+  alert('Bukti tersimpan, OCR tercatat, dan penarikan disetujui.');
+ }catch(err){alert('Gagal menyetujui: '+err.message);a.disabled=false;a.textContent='Setujui setelah OCR'}
+});
 
 </script></body></html>
