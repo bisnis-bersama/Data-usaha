@@ -1,0 +1,16 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Input Stok — PARTS HUB</title><link rel="stylesheet" href="styles.css"></head><body><main class="shell">
+<header class="top"><div><div class="brand">PARTS HUB</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div><div class="userbox"><span id="userBadge">Memuat akun…</span><button class="btn secondary small" id="logoutBtn">Keluar</button></div></header>
+<nav class="nav">
+<a href="index.html" data-active="index.html">Beranda</a>
+<a href="daftar-stock.html" data-active="daftar-stock.html">Daftar Stok</a>
+<a href="input-stock.html" data-active="input-stock.html" data-admin-only>Input Stok</a>
+<a href="ringkasan.html" data-active="ringkasan.html">Ringkasan</a>
+<a href="keuangan.html" data-active="keuangan.html">Keuangan</a>
+</nav>
+<h1>Input Stok</h1>
+<section class="layout">
+<div class="panel" data-admin-only><h2>Tambah produk / barang masuk</h2><form id="inForm"><div class="field"><label>Nama barang</label><input id="name" required placeholder="Contoh: LCD OPPO A16"></div><div class="field"><label>Jumlah masuk (pcs)</label><input id="qty" type="number" min="1" step="1" required></div><div class="field"><label>Harga jual per pcs (Rp)</label><input id="price" type="number" min="0" step="1" required></div><button class="btn">Simpan barang masuk</button></form></div>
+<div class="panel" data-admin-only><h2>Ubah harga / koreksi stok</h2><div class="field"><label>Pilih barang</label><select id="product"></select></div><div class="field"><label>Harga jual baru (Rp)</label><input id="newPrice" type="number" min="0"></div><button class="btn secondary" id="savePrice">Simpan harga</button><hr style="border:0;border-top:1px solid #e4eaf2;margin:18px 0"><div class="field"><label>Sisa stok baru (pcs)</label><input id="newStock" type="number" min="0" step="1"></div><button class="btn secondary" id="saveStock">Koreksi stok</button></div>
+<div class="panel" data-owner-only><h2>Tandai barang terjual / keluar</h2><form id="outForm"><div class="field"><label>Nama barang</label><select id="outProduct" required></select></div><div class="field"><label>Jumlah terjual (pcs)</label><input id="outQty" type="number" min="1" step="1" required></div><button class="btn">Simpan barang terjual</button></form><p class="hint">Stok berkurang otomatis setelah transaksi disimpan.</p></div>
+</section>
+<div class="footer">PARTS HUB • Internal Admin & Owner</div></main><script type="module" src="input-stock.js"></script></body></html>

@@ -1,0 +1,5 @@
+
+import {guard,items,fmt,rupiah,esc,norm} from './common.js';
+guard();
+function render(){const q=norm(document.getElementById('search').value);const admin=window.partsRole==='admin';const rows=Object.values(items).filter(x=>norm(x.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'id'));document.getElementById('rows').innerHTML=rows.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="num">${fmt(x.totalIn||0)}</td><td class="num">${fmt(x.totalOut||0)}</td><td class="num">${fmt((x.totalIn||0)-(x.totalOut||0))}</td><td class="num">${rupiah(x.price||0)}</td><td>${admin?`<a class="btn secondary small" href="input-stock.html">Edit di Input Stok</a>`:'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Belum ada produk.</td></tr>'}
+document.getElementById('search').addEventListener('input',render);window.addEventListener('partsdata',render);window.addEventListener('partsauth',()=>{window.partsRole=document.getElementById('userBadge').textContent.startsWith('ADMIN')?'admin':'owner';render()});

@@ -1,0 +1,12 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daftar Stok — PARTS HUB</title><link rel="stylesheet" href="styles.css"></head><body><main class="shell">
+<header class="top"><div><div class="brand">PARTS HUB</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div><div class="userbox"><span id="userBadge">Memuat akun…</span><button class="btn secondary small" id="logoutBtn">Keluar</button></div></header>
+<nav class="nav">
+<a href="index.html" data-active="index.html">Beranda</a>
+<a href="daftar-stock.html" data-active="daftar-stock.html">Daftar Stok</a>
+<a href="input-stock.html" data-active="input-stock.html" data-admin-only>Input Stok</a>
+<a href="ringkasan.html" data-active="ringkasan.html">Ringkasan</a>
+<a href="keuangan.html" data-active="keuangan.html">Keuangan</a>
+</nav>
+<h1>Daftar Stok</h1>
+<div class="panel"><div class="toolbar"><h2>Daftar stok gabungan</h2><input id="search" placeholder="Cari nama barang…"></div><div class="table-wrap"><table><thead><tr><th>Nama barang</th><th class="num">Masuk</th><th class="num">Terjual</th><th class="num">Sisa</th><th class="num">Harga</th><th data-admin-only>Aksi</th></tr></thead><tbody id="rows"></tbody></table></div><p class="hint">Stok seluruh penitip digabung berdasarkan nama barang.</p></div>
+<div class="footer">PARTS HUB • Internal Admin & Owner</div></main><script type="module" src="daftar-stock.js"></script></body></html>

@@ -1,0 +1,18 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ringkasan — PARTS HUB</title><link rel="stylesheet" href="styles.css"></head><body><main class="shell">
+<header class="top"><div><div class="brand">PARTS HUB</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div><div class="userbox"><span id="userBadge">Memuat akun…</span><button class="btn secondary small" id="logoutBtn">Keluar</button></div></header>
+<nav class="nav">
+<a href="index.html" data-active="index.html">Beranda</a>
+<a href="daftar-stock.html" data-active="daftar-stock.html">Daftar Stok</a>
+<a href="input-stock.html" data-active="input-stock.html" data-admin-only>Input Stok</a>
+<a href="ringkasan.html" data-active="ringkasan.html">Ringkasan</a>
+<a href="keuangan.html" data-active="keuangan.html">Keuangan</a>
+</nav>
+<h1>Ringkasan</h1>
+<section class="grid">
+<div class="card"><div class="metric-label">Total masuk</div><div class="metric" id="a">0</div><div class="muted">pcs</div></div>
+<div class="card"><div class="metric-label">Total terjual</div><div class="metric" id="b">0</div><div class="muted">pcs</div></div>
+<div class="card"><div class="metric-label">Sisa stok</div><div class="metric" id="c">0</div><div class="muted">pcs</div></div>
+<div class="card"><div class="metric-label">Jenis barang</div><div class="metric" id="d">0</div><div class="muted">jenis</div></div>
+</section>
+<div class="panel"><h2>Ringkasan per barang</h2><div class="table-wrap"><table><thead><tr><th>Nama barang</th><th class="num">Masuk</th><th class="num">Terjual</th><th class="num">Sisa</th></tr></thead><tbody id="summaryRows"></tbody></table></div></div>
+<div class="footer">PARTS HUB • Internal Admin & Owner</div></main><script type="module" src="ringkasan.js"></script></body></html>
