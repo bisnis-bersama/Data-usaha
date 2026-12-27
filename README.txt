@@ -1,12 +1,15 @@
-PARTS HUB — HALAMAN TERPISAH, CSS & JAVASCRIPT INLINE
-Setiap halaman mempunyai HTML sendiri dan CSS serta JavaScript sudah ditanam di dalam file HTML tersebut. Tidak ada styles.css, common.js, firebase.js, atau file JS eksternal lokal.
-File:
-login.html, register.html, index.html, daftar-stock.html, input-stock.html, ringkasan.html, keuangan.html, firestore.rules
+PARTS HUB — HALAMAN TERPISAH, CSS & JAVASCRIPT INLINE (PERBAIKAN REGISTER)
+Perbaikan register:
+- Menyimpan profil users/{uid} dengan setDoc (merge), bukan transaksi.
+- Tidak mengarahkan ke login ketika profil belum tersimpan.
+- Jika akun Auth sudah tercipta tetapi profil Firestore gagal, halaman register dapat mencoba menyimpan profil lagi.
+- Menampilkan kode error Firebase agar penyebab permission/config bisa diketahui.
 
 Deploy:
-1. Upload semua file HTML ke folder hosting yang sama.
-2. Aktifkan Firebase Authentication Email/Password.
-3. Deploy firestore.rules ke Cloud Firestore.
-4. Daftarkan akun pertama lalu ubah users/{UID}.role menjadi owner dari Firestore Console.
-5. Akun yang daftar berikutnya otomatis admin.
-Pendaftaran masih terbuka bagi pemegang URL; batasi pendaftaran internal sebelum penggunaan produksi.
+1. Upload semua file HTML ke folder hosting yang sama, replace versi lama.
+2. Firebase Console > Firestore Database > Rules: salin firestore.rules lalu klik Publish.
+3. Pastikan Firebase Authentication Email/Password aktif.
+4. Buka register.html, daftar ulang atau lanjutkan penyimpanan profil bila akun Auth sudah dibuat.
+5. Akun pertama ubah users/{UID}.role menjadi owner di Firestore Console. Akun baru otomatis admin.
+
+Jika masih gagal, lihat kode error yang muncul pada halaman Register. Error permission-denied berarti rules belum dipasang/terpublikasi atau project Firestore yang digunakan berbeda.
