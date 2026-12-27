@@ -23,8 +23,13 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 <a href="keuangan.html" data-active="keuangan.html">Keuangan</a>
 </nav>
 <h1>Daftar Stok</h1>
-<div class="panel"><div class="toolbar"><h2>Daftar stok gabungan</h2><input id="search" placeholder="Cari nama barang…"></div><div class="table-wrap"><table><thead><tr><th>Nama barang</th><th class="num">Masuk</th><th class="num">Terjual</th><th class="num">Sisa</th><th class="num">Harga</th><th data-admin-only>Aksi</th></tr></thead><tbody id="rows"></tbody></table></div><p class="hint">Stok seluruh penitip digabung berdasarkan nama barang.</p></div>
-<div class="footer">PARTS HUB • Internal Admin & Owner</div></main><script type="module">
+<div class="panel">
+ <div class="toolbar"><h2>Daftar stok gabungan</h2><input id="search" placeholder="Cari nama atau kategori…"><select id="categoryFilter" style="max-width:220px;padding:11px 12px;border:1px solid #d9e1ec;border-radius:9px;background:#fff"><option value="">Semua kategori</option></select></div>
+ <div class="table-wrap"><table><thead><tr><th>Nama barang</th><th>Kategori</th><th class="num">Masuk</th><th class="num">Terjual</th><th class="num">Sisa</th><th class="num">Harga</th><th>Aksi</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <p class="hint">Admin dapat mengedit data barang. Owner dapat mencatat barang terjual langsung dari daftar.</p>
+</div>
+<div class="footer">PARTS HUB • Internal Admin & Owner</div></main>
+<script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,addDoc,updateDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
@@ -45,7 +50,58 @@ function layout(){const badge=$('userBadge');if(badge)badge.textContent=(current
 function guard(){onAuthStateChanged(auth,async user=>{if(!user){location.href='login.html';return}currentUser=user;try{const snap=await getDoc(doc(db,'users',user.uid));if(!snap.exists())throw new Error('Profil peran belum dibuat di users/'+user.uid);currentRole=snap.data().role;if(!['admin','owner'].includes(currentRole))throw new Error('Role akun tidak valid.');layout();startData();window.dispatchEvent(new Event('partsauth'))}catch(err){alert(err.message);await signOut(auth);location.href='login.html'}})}
 
 guard();
-function render(){const q=norm(document.getElementById('search').value);const admin=window.partsRole==='admin';const rows=Object.values(items).filter(x=>norm(x.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'id'));document.getElementById('rows').innerHTML=rows.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="num">${fmt(x.totalIn||0)}</td><td class="num">${fmt(x.totalOut||0)}</td><td class="num">${fmt((x.totalIn||0)-(x.totalOut||0))}</td><td class="num">${rupiah(x.price||0)}</td><td>${admin?`<a class="btn secondary small" href="input-stock.html">Edit di Input Stok</a>`:'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Belum ada produk.</td></tr>'}
-document.getElementById('search').addEventListener('input',render);window.addEventListener('partsdata',render);window.addEventListener('partsauth',()=>{window.partsRole=document.getElementById('userBadge').textContent.startsWith('ADMIN')?'admin':'owner';render()});
-
+function refreshCategories(){
+ const select=$('categoryFilter'),current=select.value;
+ const cats=[...new Set(Object.values(items).map(x=>(x.category||'Tanpa kategori').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+ select.innerHTML='<option value="">Semua kategori</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+ if(cats.includes(current))select.value=current;
+}
+function render(){
+ const q=norm($('search').value),cat=$('categoryFilter').value,role=window.partsRole;
+ const rows=Object.values(items).filter(x=>(norm(x.name).includes(q)||norm(x.category||'Tanpa kategori').includes(q))&&(!cat||(x.category||'Tanpa kategori')===cat)).sort((a,b)=>a.name.localeCompare(b.name,'id'));
+ $('rows').innerHTML=rows.map(x=>{
+  const remain=(x.totalIn||0)-(x.totalOut||0),category=x.category||'Tanpa kategori';
+  let action='—';
+  if(role==='admin') action=`<button class="btn secondary small" data-edit="${esc(x.id)}">Edit</button>`;
+  if(role==='owner') action=`<span class="actions"><input aria-label="Jumlah terjual" type="number" min="1" max="${remain}" step="1" placeholder="Qty" style="width:76px;padding:6px;border:1px solid #d9e1ec;border-radius:8px" data-qty="${esc(x.id)}" ${remain<1?'disabled':''}><button class="btn small" data-sold="${esc(x.id)}" ${remain<1?'disabled':''}>Terjual</button></span>`;
+  return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(category)}</td><td class="num">${fmt(x.totalIn||0)}</td><td class="num">${fmt(x.totalOut||0)}</td><td class="num">${fmt(remain)}</td><td class="num">${rupiah(x.price||0)}</td><td>${action}</td></tr>`;
+ }).join('')||'<tr><td colspan="7" class="empty">Belum ada produk yang cocok.</td></tr>';
+}
+$('search').addEventListener('input',render);
+$('categoryFilter').addEventListener('change',render);
+$('rows').addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-edit]'),sold=e.target.closest('[data-sold]');
+ if(edit){
+  if(window.partsRole!=='admin')return;
+  const item=items[edit.dataset.edit];if(!item)return;
+  const name=prompt('Nama barang:',item.name);if(name===null)return;
+  const category=prompt('Kategori:',item.category||'Tanpa kategori');if(category===null)return;
+  const priceText=prompt('Harga jual per pcs (Rp):',String(item.price||0));if(priceText===null)return;
+  const price=Number(priceText),newName=name.trim(),newCategory=category.trim();
+  if(!newName||!newCategory||!Number.isFinite(price)||price<0)return alert('Nama, kategori, atau harga tidak valid.');
+  try{
+   await updateDoc(doc(db,'products',item.id),{name:newName,category:newCategory,price,updatedAt:serverTimestamp()});
+   await addDoc(collection(db,'activity'),{type:'edit',name:newName,category:newCategory,byRole:'admin',byName:currentUser.email,at:serverTimestamp()});
+   alert('Data barang berhasil diperbarui.');
+  }catch(err){alert('Gagal mengedit: '+err.message)}
+ }
+ if(sold){
+  if(window.partsRole!=='owner')return;
+  const id=sold.dataset.sold,item=items[id],qty=Number(sold.parentElement.querySelector('[data-qty]')?.value);
+  if(!item||!Number.isInteger(qty)||qty<1)return alert('Masukkan jumlah terjual yang valid.');
+  try{
+   await runTransaction(db,async tx=>{
+    const ref=doc(db,'products',id),snap=await tx.get(ref);
+    if(!snap.exists())throw new Error('Produk tidak ditemukan.');
+    const d=snap.data(),remain=(d.totalIn||0)-(d.totalOut||0);
+    if(qty>remain)throw new Error('Stok tidak cukup. Sisa '+remain+' pcs.');
+    tx.update(ref,{totalOut:(d.totalOut||0)+qty,updatedAt:serverTimestamp()});
+    tx.set(doc(collection(db,'activity')),{type:'out',name:d.name,category:d.category||'Tanpa kategori',qty,value:qty*(d.price||0),unitPrice:d.price||0,byRole:'owner',byName:currentUser.email,at:serverTimestamp()});
+   });
+   alert('Penjualan '+qty+' pcs berhasil dicatat.');
+  }catch(err){alert('Gagal mencatat penjualan: '+err.message)}
+ }
+});
+window.addEventListener('partsdata',()=>{refreshCategories();render()});
+window.addEventListener('partsauth',()=>{window.partsRole=document.getElementById('userBadge').textContent.startsWith('ADMIN')?'admin':'owner';refreshCategories();render()});
 </script></body></html>
