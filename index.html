@@ -1,4 +1,12 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beranda — PARTS HUB</title><style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d35">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PARTS HUB">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png"><title>Beranda — PARTS HUB</title><style>
 
 :root{--navy:#101d35;--blue:#2563eb;--bg:#f4f7fb;--ink:#172033;--muted:#68758b;--line:#e4eaf2;--green:#16845b;--red:#c24141;--amber:#a16207}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
@@ -142,4 +150,13 @@ function render(){const t=totals();for(const [id,v] of Object.entries({totalIn:f
 }
 window.addEventListener('partsdata',render);window.addEventListener('partsauth',render);
 
-</script></body></html>
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .catch(error => console.error('PWA service worker gagal didaftarkan:', error));
+  });
+}
+</script>
+</body></html>
