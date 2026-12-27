@@ -36,7 +36,29 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 <div class="card"><div class="metric-label">Permintaan menunggu</div><div class="metric" id="pending">Rp0</div></div>
 <div class="card"><div class="metric-label">Saldo tersedia</div><div class="metric green" id="available">Rp0</div></div>
 </section>
-<div class="panel"><h2>Aktivitas terbaru</h2><div id="recent" class="muted">Memuat aktivitas…</div></div>
+<div class="panel">
+<h2>Aktivitas</h2>
+<div class="toolbar" style="flex-wrap:wrap">
+  <div class="field" style="margin:0;min-width:145px;flex:1">
+    <label for="activityMode">Tampilkan berdasarkan</label>
+    <select id="activityMode">
+      <option value="day">Per hari</option>
+      <option value="month">Per bulan</option>
+    </select>
+  </div>
+  <div class="field" id="activityDayWrap" style="margin:0;min-width:170px;flex:1">
+    <label for="activityDay">Pilih tanggal</label>
+    <input id="activityDay" type="date">
+  </div>
+  <div class="field hidden" id="activityMonthWrap" style="margin:0;min-width:170px;flex:1">
+    <label for="activityMonth">Pilih bulan</label>
+    <input id="activityMonth" type="month">
+  </div>
+  <button class="btn secondary" id="activityToday" type="button">Hari ini</button>
+</div>
+<div class="muted" id="activityCaption" style="margin:8px 0 12px">Aktivitas hari ini</div>
+<div id="recent" class="muted">Memuat aktivitas…</div>
+</div>
 <div class="footer">PARTS HUB • Internal Admin & Owner</div></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -57,9 +79,66 @@ function totals(){const arr=Object.values(items),sold=logs.filter(x=>x.type==='o
 function layout(){const badge=$('userBadge');if(badge)badge.textContent=(currentRole==='admin'?'ADMIN':'OWNER')+' · '+(currentUser?.email||'');const logout=$('logoutBtn');if(logout)logout.onclick=()=>signOut(auth);document.querySelectorAll('[data-admin-only]').forEach(el=>el.classList.toggle('hidden',currentRole!=='admin'));document.querySelectorAll('[data-owner-only]').forEach(el=>el.classList.toggle('hidden',currentRole!=='owner'));document.querySelectorAll('[data-active]').forEach(el=>el.classList.toggle('active',el.dataset.active===location.pathname.split('/').pop()))}
 function guard(){onAuthStateChanged(auth,async user=>{if(!user){location.href='login.html';return}currentUser=user;try{const snap=await getDoc(doc(db,'users',user.uid));if(!snap.exists())throw new Error('Profil peran belum dibuat di users/'+user.uid);currentRole=snap.data().role;if(!['admin','owner'].includes(currentRole))throw new Error('Role akun tidak valid.');layout();startData();window.dispatchEvent(new Event('partsauth'))}catch(err){alert(err.message);await signOut(auth);location.href='login.html'}})}
 
+function localDateKey(d){
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function activityDate(v){
+ if(!v)return null;
+ if(typeof v.toDate==='function')return v.toDate();
+ const d=new Date(v);
+ return Number.isNaN(d.getTime())?null:d;
+}
+function formatDay(key){
+ const d=new Date(key+'T12:00:00');
+ return d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+}
+function formatMonth(key){
+ const d=new Date(key+'-01T12:00:00');
+ return d.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+}
+function setupActivityFilter(){
+ const today=localDateKey(new Date());
+ $('activityDay').value=today;
+ $('activityMonth').value=today.slice(0,7);
+ $('activityMode').addEventListener('change',()=>{
+   const month=$('activityMode').value==='month';
+   $('activityDayWrap').classList.toggle('hidden',month);
+   $('activityMonthWrap').classList.toggle('hidden',!month);
+   render();
+ });
+ $('activityDay').addEventListener('change',render);
+ $('activityMonth').addEventListener('change',render);
+ $('activityToday').addEventListener('click',()=>{
+   const now=localDateKey(new Date());
+   $('activityDay').value=now;
+   $('activityMonth').value=now.slice(0,7);
+   $('activityMode').value='day';
+   $('activityDayWrap').classList.remove('hidden');
+   $('activityMonthWrap').classList.add('hidden');
+   render();
+ });
+}
+setupActivityFilter();
 guard();
 function render(){const t=totals();for(const [id,v] of Object.entries({totalIn:fmt(t.inn),totalOut:fmt(t.out),totalStock:fmt(t.stock),types:fmt(t.types),soldValue:rupiah(t.sold),withdrawn:rupiah(t.withdrawn),pending:rupiah(t.pending),available:rupiah(t.available)})){const el=document.getElementById(id);if(el)el.textContent=v}
- const el=document.getElementById('recent');if(el)el.innerHTML=logs.slice(0,12).map(x=>{const labels={product_create:'Input produk',stock_add:'Tambah stok',stock_adjust:'Koreksi stok',price_edit:'Edit harga',product_edit:'Edit produk',out:'Barang terjual',in:'Barang masuk',price:'Edit harga',adjust:'Koreksi stok',edit:'Edit produk'};const actor=x.byName||x.byEmail||x.requestedByEmail||'Akun lama (nama tidak tersimpan)';const detail=x.type==='price_edit'||x.type==='price'?'Harga: '+rupiah(x.price):x.type==='out'?'Nilai: '+rupiah(x.value):x.qty?fmt(x.qty)+' pcs':'';return `<div class="list-row"><span><b>${labels[x.type]||'Aktivitas'} · ${esc(x.name||'')}</b><br><small>Oleh: ${esc(actor)} · ${when(x.at)}</small></span><b>${esc(detail)}</b></div>`}).join('')||'Belum ada aktivitas.';
+ const mode=$('activityMode')?.value||'day';
+ const selectedDay=$('activityDay')?.value||localDateKey(new Date());
+ const selectedMonth=$('activityMonth')?.value||selectedDay.slice(0,7);
+ const filtered=logs.filter(x=>{
+   const d=activityDate(x.at);
+   if(!d)return false;
+   const key=localDateKey(d);
+   return mode==='month'?key.slice(0,7)===selectedMonth:key===selectedDay;
+ });
+ const caption=$('activityCaption');
+ if(caption)caption.textContent=(mode==='month'?'Aktivitas bulan ':'Aktivitas tanggal ')+(mode==='month'?formatMonth(selectedMonth):formatDay(selectedDay))+' · '+filtered.length+' aktivitas';
+ const el=$('recent');
+ if(el)el.innerHTML=filtered.map(x=>{
+   const labels={product_create:'Input produk',stock_add:'Tambah stok',stock_adjust:'Koreksi stok',price_edit:'Edit harga',product_edit:'Edit produk',out:'Barang terjual',in:'Barang masuk',price:'Edit harga',adjust:'Koreksi stok',edit:'Edit produk'};
+   const actor=x.actorName||x.byDisplayName||'Nama akun belum tercatat';
+   const detail=x.type==='price_edit'||x.type==='price'?'Harga: '+rupiah(x.price):x.type==='out'?'Nilai: '+rupiah(x.value):x.qty?fmt(x.qty)+' pcs':'';
+   return `<div class="list-row"><span><b>${labels[x.type]||'Aktivitas'} · ${esc(x.name||'')}</b><br><small>Oleh: ${esc(actor)} · ${when(x.at)}</small></span><b>${esc(detail)}</b></div>`;
+ }).join('')||'<div class="empty">Tidak ada aktivitas pada periode ini.</div>';
 }
 window.addEventListener('partsdata',render);window.addEventListener('partsauth',render);
 
