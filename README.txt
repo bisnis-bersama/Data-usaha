@@ -11,6 +11,7 @@ PEMBARUAN DAFTAR STOK:
 - Owner: masukkan jumlah lalu tekan Terjual.
 - Pencarian mencocokkan nama barang maupun kategori.
 - Filter kategori tersedia di samping kolom pencarian.
+- Ringkasan menampilkan estimasi nilai barang yang masih tersisa (sisa pcs × harga jual per pcs).
 
 CARA MEMASANG DI GITHUB PAGES:
 1. Ekstrak ZIP ini.
@@ -25,3 +26,8 @@ CATATAN:
 - Fitur Owner > Terjual memerlukan Firestore Rules terbaru dalam paket ini.
 - Rules membatasi Owner agar hanya dapat menaikkan totalOut dan tidak melebihi totalIn.
 - Jangan membagikan kredensial akun Firebase. Batasi akses repository dan akun internal.
+
+Ringkasan keuangan:
+- Nilai barang tersisa = sisa stok × harga jual saat ini.
+- Nilai barang terjual = jumlah nilai transaksi penjualan yang tercatat pada aktivitas.
+- Nilai sudah ditarik = total penarikan berstatus disetujui.
