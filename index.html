@@ -59,7 +59,7 @@ function guard(){onAuthStateChanged(auth,async user=>{if(!user){location.href='l
 
 guard();
 function render(){const t=totals();for(const [id,v] of Object.entries({totalIn:fmt(t.inn),totalOut:fmt(t.out),totalStock:fmt(t.stock),types:fmt(t.types),soldValue:rupiah(t.sold),withdrawn:rupiah(t.withdrawn),pending:rupiah(t.pending),available:rupiah(t.available)})){const el=document.getElementById(id);if(el)el.textContent=v}
- const el=document.getElementById('recent');if(el)el.innerHTML=logs.slice(0,8).map(x=>`<div class="list-row"><span>${x.type==='in'?'Barang masuk':x.type==='out'?'Barang terjual':x.type==='price'?'Edit harga':'Aktivitas'} · ${x.name||''}<br><small>${when(x.at)}</small></span><b>${x.qty||''} ${x.qty?'pcs':''}</b></div>`).join('')||'Belum ada aktivitas.';
+ const el=document.getElementById('recent');if(el)el.innerHTML=logs.slice(0,12).map(x=>{const labels={product_create:'Input produk',stock_add:'Tambah stok',stock_adjust:'Koreksi stok',price_edit:'Edit harga',product_edit:'Edit produk',out:'Barang terjual',in:'Barang masuk',price:'Edit harga',adjust:'Koreksi stok',edit:'Edit produk'};const actor=x.byName||x.byEmail||x.requestedByEmail||'Akun lama (nama tidak tersimpan)';const detail=x.type==='price_edit'||x.type==='price'?'Harga: '+rupiah(x.price):x.type==='out'?'Nilai: '+rupiah(x.value):x.qty?fmt(x.qty)+' pcs':'';return `<div class="list-row"><span><b>${labels[x.type]||'Aktivitas'} · ${esc(x.name||'')}</b><br><small>Oleh: ${esc(actor)} · ${when(x.at)}</small></span><b>${esc(detail)}</b></div>`}).join('')||'Belum ada aktivitas.';
 }
 window.addEventListener('partsdata',render);window.addEventListener('partsauth',render);
 

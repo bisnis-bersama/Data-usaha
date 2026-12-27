@@ -2,50 +2,37 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function userRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
+    function userRole() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
     function isAdmin() { return signedIn() && userRole() == 'admin'; }
     function isOwner() { return signedIn() && userRole() == 'owner'; }
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isOwner());
-      // Akun baru boleh membuat profil admin untuk penggunaan internal.
-      // Profil owner pertama harus dibuat manual melalui Firebase Console.
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.role == 'admin';
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'admin';
       allow update, delete: if isOwner();
     }
-
     match /products/{productId} {
       allow read: if isAdmin() || isOwner();
       allow create: if isAdmin();
       allow update: if isAdmin() || (
         isOwner()
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['totalOut', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalOut', 'updatedAt'])
         && request.resource.data.totalOut is number
         && request.resource.data.totalOut >= resource.data.totalOut
         && request.resource.data.totalOut <= resource.data.totalIn
       );
       allow delete: if false;
     }
-
     match /activity/{activityId} {
       allow read: if isAdmin() || isOwner();
       allow create: if isAdmin() || isOwner();
       allow update, delete: if false;
     }
-
     match /withdrawals/{withdrawalId} {
       allow read: if isAdmin() || isOwner();
-      allow create: if isAdmin()
-        && request.resource.data.status == 'pending'
-        && request.resource.data.amount is number
-        && request.resource.data.amount > 0;
-      allow update: if isOwner()
-        && resource.data.status == 'pending'
+      allow create: if isAdmin() && request.resource.data.status == 'pending'
+        && request.resource.data.amount is number && request.resource.data.amount > 0;
+      allow update: if isOwner() && resource.data.status == 'pending'
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'rejectionReason']);
