@@ -54,10 +54,22 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,createUser
 import {getFirestore,collection,doc,getDoc,getDocs,addDoc,updateDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const firebaseConfig={apiKey:"AIzaSyDisha1YMrhXtXwCToz1UvpmTzv0siRrJA",authDomain:"data-bisnis.firebaseapp.com",projectId:"data-bisnis",storageBucket:"data-bisnis.firebasestorage.app",messagingSenderId:"1086043517734",appId:"1:1086043517734:web:12c27810d042de9056c7e7"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const ocrScript=document.createElement('script');
-ocrScript.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-document.head.appendChild(ocrScript);
+// Muat Tesseract hanya saat diperlukan; URL versi dipatok agar worker dan core cocok.
+let tesseractLoader=null;
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(tesseractLoader)return tesseractLoader;
+  tesseractLoader=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('Library OCR termuat tetapi objek Tesseract tidak ditemukan.'));
+    script.onerror=()=>reject(new Error('Gagal mengunduh mesin OCR. Periksa koneksi internet atau pemblokir konten.'));
+    document.head.appendChild(script);
+  });
+  return tesseractLoader;
+}
 const proofFiles=new Map();
+const ocrWorkers=new Map();
 
 
 const $=id=>document.getElementById(id);
@@ -133,16 +145,66 @@ document.getElementById('requests').addEventListener('click',async e=>{
   if(!window.Tesseract)return alert('Mesin OCR belum siap. Pastikan internet aktif, lalu coba lagi.');
   proofFiles.set(id,file);
   const preview=document.querySelector(`[data-proof-preview="${id}"]`);
-  preview.src=URL.createObjectURL(file);preview.classList.remove('hidden');
-  ocrBtn.disabled=true;status.textContent='Sedang membaca bukti transfer…';
+  if(preview){
+    if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);
+    const objectUrl=URL.createObjectURL(file);
+    preview.dataset.objectUrl=objectUrl;
+    preview.onload=()=>{preview.classList.remove('hidden')};
+    preview.onerror=()=>{preview.classList.add('hidden');status.textContent='Pratinjau tidak tersedia, tetapi OCR tetap akan mencoba membaca file.'};
+    preview.src=objectUrl;
+  }
+  area.value='';
+  approve.disabled=true;
+  ocrBtn.disabled=true;status.textContent='Menyiapkan mesin OCR…';
   try{
-   const result=await window.Tesseract.recognize(file,'ind+eng',{logger:m=>{if(m.status)status.textContent=m.status+(m.progress!=null?' '+Math.round(m.progress*100)+'%':'')}});
+   const Tesseract=await loadTesseract();
+
+   // Normalisasi gambar melalui canvas untuk menghindari kegagalan pembacaan
+   // file langsung pada sebagian browser Android.
+   let imageBlob=file;
+   if(typeof createImageBitmap==='function'){
+     const bitmap=await createImageBitmap(file);
+     const maxSide=2200,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+     const canvas=document.createElement('canvas');
+     canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+     canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});
+     if(!ctx)throw new Error('Browser tidak dapat memproses gambar.');
+     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+     bitmap.close?.();
+     imageBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Gagal mengubah gambar untuk OCR.')),'image/png'));
+   }
+
+   status.textContent='Mengunduh bahasa OCR dan menyiapkan pembaca…';
+   const worker=await Tesseract.createWorker('ind+eng',1,{
+     logger:m=>{
+       if(m.status){
+         const pct=m.progress!=null?' '+Math.round(m.progress*100)+'%':'';
+         status.textContent=m.status+pct;
+       }
+     },
+     workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+     corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+     langPath:'https://tessdata.projectnaptha.com/4.0.0',
+     workerBlobURL:false
+   });
+   ocrWorkers.set(id,worker);
+   const result=await worker.recognize(imageBlob);
    const text=String(result.data.text||'').trim();
-   if(!text)throw new Error('Teks tidak terbaca. Ambil foto lebih jelas.');
-   area.value=text;approve.disabled=false;
-   status.textContent='OCR selesai. Periksa nominal, rekening tujuan, nama penerima, dan status berhasil sebelum menyetujui.';
-  }catch(err){status.textContent='OCR gagal: '+err.message;approve.disabled=true}
-  finally{ocrBtn.disabled=false}
+   await worker.terminate();
+   ocrWorkers.delete(id);
+   if(!text)throw new Error('Teks tidak terbaca. Pastikan foto jelas, tidak buram, dan seluruh bukti terlihat.');
+   area.value=text;
+   approve.disabled=false;
+   status.textContent='OCR selesai. Periksa nominal, rekening tujuan, nama penerima, dan status transfer sebelum menyetujui.';
+  }catch(err){
+   const worker=ocrWorkers.get(id);
+   if(worker){try{await worker.terminate()}catch(_){} ocrWorkers.delete(id)}
+   const detail=err?.message||String(err);
+   status.textContent='OCR gagal: '+detail+'. Coba foto JPG/PNG yang jelas dan pastikan internet stabil.';
+   approve.disabled=true;
+   console.error('OCR error:',err);
+  }finally{ocrBtn.disabled=false}
   return;
  }
  const a=e.target.closest('[data-approve]'),r=e.target.closest('[data-reject]');
