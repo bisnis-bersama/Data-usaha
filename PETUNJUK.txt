@@ -1,0 +1,17 @@
+PERBAIKAN PWA PARTS HUB
+
+Upload dan timpa file berikut pada folder /Data-usaha/ yang sama:
+1. index.html
+2. manifest.json
+3. sw.js
+4. icon-192.png
+5. icon-512.png
+
+Pastikan nama file persis sama dan semua berada di folder yang sama.
+Setelah upload:
+- Buka Chrome Android, kunjungi https://bisnis-bersama.github.io/Data-usaha/
+- Refresh beberapa kali.
+- Jika pernah memasang service worker sebelumnya, buka Pengaturan Chrome > Setelan situs > Semua situs > bisnis-bersama.github.io > Hapus & reset, lalu buka ulang.
+- Pilih menu Chrome > Instal aplikasi.
+
+PWA memerlukan HTTPS. Transaksi Firebase tetap memerlukan internet.

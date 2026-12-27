@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "./index.html",
   "name": "PARTS HUB",
   "short_name": "PARTS HUB",
   "description": "Sistem kontrol konsinyasi sparepart HP",
@@ -10,6 +10,7 @@
   "orientation": "portrait",
   "background_color": "#f4f7fb",
   "theme_color": "#101d35",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icon-192.png",

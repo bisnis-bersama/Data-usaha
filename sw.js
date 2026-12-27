@@ -1,4 +1,4 @@
-const CACHE_NAME = "parts-hub-shell-v1";
+const CACHE_NAME = "parts-hub-pwa-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,65 +7,59 @@ const APP_SHELL = [
   "./icon-512.png"
 ];
 
-// Pasang service worker dan simpan file dasar aplikasi.
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // Cache each resource independently so one missing optional response
+    // does not prevent the Service Worker from installing.
+    for (const path of APP_SHELL) {
+      try {
+        const response = await fetch(path, { cache: "reload" });
+        if (response.ok) await cache.put(path, response);
+      } catch (_) {}
+    }
+    await self.skipWaiting();
+  })());
 });
 
-// Bersihkan cache versi lama saat service worker baru aktif.
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith("parts-hub-shell-") && key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith("parts-hub-pwa-") && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-// Halaman HTML memakai network-first agar data Firebase dan kode terbaru
-// tetap dimuat dari internet. Cache hanya menjadi cadangan saat offline.
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(async () => {
-          return (await caches.match(request)) ||
-                 (await caches.match("./index.html")) ||
-                 Response.error();
-        })
-    );
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match(request)) ||
+               (await caches.match("./index.html")) ||
+               Response.error();
+      }
+    })());
     return;
   }
 
-  // File dasar PWA boleh diambil dari cache, lalu diperbarui dari jaringan.
-  if (APP_SHELL.some((path) => new URL(path, self.registration.scope).href === url.href)) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const fresh = fetch(request).then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        }).catch(() => cached);
-        return cached || fresh;
-      })
-    );
+  if (["icon-192.png", "icon-512.png", "manifest.json"].some((name) => url.pathname.endsWith("/" + name))) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      return fetch(request);
+    })());
   }
 });
