@@ -2,6 +2,8 @@ PARTS HUB — MULTI PAGE FIREBASE
 
 File halaman:
 - login.html       : login Firebase Authentication
+- register.html    : pendaftaran akun baru (role awal otomatis admin)
+- register.js      : proses pendaftaran akun dan pembuatan profil users/{uid}
 - index.html       : dashboard
 - daftar-stock.html: daftar stok gabungan
 - input-stock.html : admin input barang masuk/edit harga/koreksi stok; owner tandai barang terjual
@@ -24,3 +26,5 @@ Catatan:
 - Halaman dan role sudah dipisahkan di sisi UI; Firestore Security Rules tetap wajib dipasang.
 - Untuk produksi, disarankan memindahkan proses kritis (persetujuan/ledger saldo dan koreksi stok) ke Cloud Functions, membatasi edit stok dengan audit trail, dan menambahkan validasi saldo transaksional agar permintaan penarikan tidak dapat melewati saldo karena permintaan paralel.
 - Data lama dari prototype localStorage tidak otomatis dipindahkan ke Firestore.
+
+PENTING: Karena halaman register terbuka, siapa pun yang memiliki URL dapat membuat akun admin. Untuk produksi internal, batasi pendaftaran dengan invitation code / allowlist email atau nonaktifkan register setelah akun internal dibuat.

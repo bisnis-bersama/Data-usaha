@@ -4,24 +4,24 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
-
     function userRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
-
     function isAdmin() {
       return signedIn() && userRole() == 'admin';
     }
-
     function isOwner() {
       return signedIn() && userRole() == 'owner';
     }
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isOwner());
-      // Owner creates and manages Admin profiles. Bootstrap the first Owner
-      // document manually in the Firebase Console.
-      allow create, update, delete: if isOwner();
+      // New registrations can only create their own admin profile.
+      // Owner role must be assigned by an existing Owner.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == 'admin';
+      allow update, delete: if isOwner();
     }
 
     match /products/{productId} {
