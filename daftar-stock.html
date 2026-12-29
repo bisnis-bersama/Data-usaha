@@ -27,7 +27,7 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 <body>
 <main class="shell">
 <header class="top">
-  <div><div class="brand">PARTS HUB</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div>
+  <div><div class="brand">ARIERA PART</div><div class="sub">SISTEM KONTROL KONSINYASI SPAREPART HP</div></div>
   <div class="userbox"><span id="userBadge">Memuat akun…</span><button class="btn secondary small" id="logoutBtn">Keluar</button></div>
 </header>
 <nav class="nav">
@@ -62,7 +62,7 @@ h1{font-size:23px;margin:18px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted,.hi
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFirestore,collection,doc,getDoc,addDoc,updateDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFirestore,collection,doc,getDoc,addDoc,updateDoc,deleteDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig={apiKey:"AIzaSyDisha1YMrhXtXwCToz1UvpmTzv0siRrJA",authDomain:"data-bisnis.firebaseapp.com",projectId:"data-bisnis",storageBucket:"data-bisnis.firebasestorage.app",messagingSenderId:"1086043517734",appId:"1:1086043517734:web:12c27810d042de9056c7e7"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
@@ -124,7 +124,7 @@ function render(){
   $('rows').innerHTML=rows.map(x=>{
     const remain=(Number(x.totalIn)||0)-(Number(x.totalOut)||0),category=x.category||'Tanpa kategori';
     let action='—';
-    if(role==='admin')action=`<button class="btn secondary small" data-edit="${esc(x.id)}">Edit</button>`;
+    if(role==='admin')action=`<span class="actions"><button class="btn secondary small" data-edit="${esc(x.id)}">Edit</button><button class="btn danger small" data-delete="${esc(x.id)}">Hapus</button></span>`;
     if(role==='owner')action=`<span class="actions"><input aria-label="Jumlah terjual" type="number" min="1" max="${remain}" step="1" placeholder="Qty" style="width:76px;padding:6px;border:1px solid #d9e1ec;border-radius:8px" data-qty="${esc(x.id)}" ${remain<1?'disabled':''}><button class="btn small" data-sold="${esc(x.id)}" ${remain<1?'disabled':''}>Terjual</button></span>`;
     return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(category)}</td><td class="num">${fmt(x.totalIn||0)}</td><td class="num">${fmt(x.totalOut||0)}</td><td class="num">${fmt(remain)}</td><td class="num">${rupiah(x.price||0)}</td><td>${action}</td></tr>`;
   }).join('')||'<tr><td colspan="7" class="empty">Belum ada produk yang cocok.</td></tr>';
@@ -132,7 +132,7 @@ function render(){
 $('search').addEventListener('input',render);
 $('categoryFilter').addEventListener('change',render);
 $('rows').addEventListener('click',async e=>{
-  const edit=e.target.closest('[data-edit]'),sold=e.target.closest('[data-sold]');
+  const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]'),sold=e.target.closest('[data-sold]');
   if(edit){
     if(window.partsRole!=='admin')return;
     const item=items[edit.dataset.edit];if(!item)return;
@@ -146,6 +146,24 @@ $('rows').addEventListener('click',async e=>{
       await addDoc(collection(db,'activity'),{type:'product_edit',name:newName,category:newCategory,byRole:'admin',byName:currentUser.email,byUid:currentUser.uid,actorName:currentUser.displayName||'Nama belum diatur',at:serverTimestamp()});
       alert('Data barang berhasil diperbarui.');
     }catch(err){alert('Gagal mengedit: '+err.message);}
+  }
+  if(del){
+    if(window.partsRole!=='admin')return;
+    const item=items[del.dataset.delete];
+    if(!item)return;
+    const remain=(Number(item.totalIn)||0)-(Number(item.totalOut)||0);
+    const message=`Hapus produk "${item.name}"?\n\nStok masuk: ${fmt(item.totalIn||0)}\nTerjual: ${fmt(item.totalOut||0)}\nSisa: ${fmt(remain)}\n\nData produk akan dihapus dari daftar stok. Riwayat aktivitas lama tetap disimpan.`;
+    if(!confirm(message))return;
+    try{
+      await addDoc(collection(db,'activity'),{
+        type:'product_delete',name:item.name||'',category:item.category||'Tanpa kategori',
+        totalIn:Number(item.totalIn)||0,totalOut:Number(item.totalOut)||0,
+        byRole:'admin',byName:currentUser.email,byUid:currentUser.uid,
+        actorName:currentUser.displayName||'Nama belum diatur',at:serverTimestamp()
+      });
+      await deleteDoc(doc(db,'products',item.id));
+      alert('Produk berhasil dihapus. Riwayat aktivitas lama tetap tersimpan.');
+    }catch(err){alert('Gagal menghapus produk: '+err.message);}
   }
   if(sold){
     if(window.partsRole!=='owner')return;
